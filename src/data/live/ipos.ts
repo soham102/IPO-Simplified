@@ -1,5 +1,6 @@
 /**
- * Curated live IPO records, compiled on 25 Oct 2026 from public sources:
+ * Curated live IPO records, compiled on 25 Oct 2026 (late-November batch
+ * added 28 Nov 2026) from public sources:
  * Chittorgarh.com IPO pages (issue details, restated financials, KPIs,
  * listing-day prices) and Chittorgarh review pages (peer table reproduced
  * from each RHP's "Basis for Offer Price" section). Each record links its
@@ -13,7 +14,7 @@
  * timestamp for display on cards only and is never used in any assessment.
  */
 import type { Ipo, ListingPerformance } from "@/lib/types";
-import { COMPILED_AT, liveKit } from "./kit";
+import { COMPILED_AT, liveKit, NOV_UPDATE_AT } from "./kit";
 
 type Kit = ReturnType<typeof liveKit>;
 
@@ -49,16 +50,19 @@ function stdSources(k: Kit, name: string, cgUrl: string, reviewUrl: string | nul
 const GMP_URL = "https://www.investorgain.com/report/live-ipo-gmp/331/";
 const GMP_AS_OF = "2026-10-25T13:37:00+05:30";
 
+/** 28 Nov 2026 snapshot: the page's per-row "Updated-On" showed 28-Nov 20:02 (no timezone shown; IST assumed). */
+const GMP_AS_OF_NOV = "2026-11-28T20:02:00+05:30";
+
 /** Grey market premium snapshot from Investorgain (unofficial; reference only). */
-function gmp(k: Kit, value: number) {
+function gmp(k: Kit, value: number, asOf = GMP_AS_OF, when = "25 Oct 2026, 1:37 pm") {
   const src = k.source("gmp", {
     title: "Live IPO GMP report (unofficial grey-market quotes)",
     kind: "data_provider",
     publisher: "Investorgain",
     url: GMP_URL,
-    documentDate: "2026-10-25",
+    documentDate: asOf.slice(0, 10),
   });
-  return k.v(value, "INR", src, "GMP as of 25 Oct 2026, 1:37 pm IST", GMP_AS_OF);
+  return k.v(value, "INR", src, `GMP as of ${when} IST`, asOf);
 }
 
 function dates(k: Kit, src: string, open: string, close: string, allot: string, listing: string, listed = false) {
@@ -817,4 +821,298 @@ function bls(): Ipo {
   };
 }
 
-export const LIVE_IPOS: Ipo[] = [jio(), paras(), tonbo(), smt(), zetwerk(), eaaa(), sfc(), bls()];
+// ---------------------------------------------------------------------------
+// Late-November 2026 batch, compiled on 28 Nov 2026 from the same kinds of
+// sources (Chittorgarh IPO and review pages, each linking its RHP). GMP is the
+// Investorgain snapshot of 28 Nov 2026, 8:02 pm (IST assumed).
+
+function foodlink(): Ipo {
+  const slug = "foodlink-fb-holdings";
+  const k = liveKit(slug, NOV_UPDATE_AT);
+  const { cg, rhp } = stdSources(
+    k,
+    "Foodlink F&B Holdings (India)",
+    "https://www.chittorgarh.com/ipo/foodlink-fb-ipo/2493/",
+    null,
+    "https://www.bseindia.com/corporates/download/357045/IPO%20Open/RedHerringProspectus_20261123155046.pdf",
+    "BSE",
+  );
+  return {
+    id: "live-foodlink-fb-holdings",
+    slug,
+    dataMode: "live",
+    company: {
+      name: "Foodlink F&B Holdings (India) Ltd",
+      tagline: "Premium caterer and restaurant operator (China Bistro, India Bistro, Glocal, Art of Dum) with banquets and cloud kitchens.",
+      sector: "Restaurants & catering",
+      incorporated: "2003",
+    },
+    exchanges: ["NSE", "BSE"],
+    board: "Mainboard",
+    issueMethod: "Book built",
+    coverage: "partial",
+    dates: dates(k, cg, "2026-11-26", "2026-11-30", "2026-12-01", "2026-12-03"),
+    priceBand: { low: k.v(181, "INR", cg, "Price band"), high: k.v(191, "INR", cg, "Price band") },
+    faceValue: k.v(2, "INR", cg, "Issue details"),
+    lotSize: k.v(78, "SHARES", cg, "Lot size"),
+    issueSize: {
+      total: k.v(360.76, "INR_CRORE", cg, "Issue details"),
+      fresh: k.v(192, "INR_CRORE", cg, "Issue details"),
+      ofs: k.v(168.76, "INR_CRORE", cg, "Issue details"),
+    },
+    postIssueShares: k.v(62350956, "SHARES", cg, "Share holding post issue"),
+    promoterHolding: { pre: k.v(63.4, "PERCENT", cg, "Shareholding"), post: k.v(49.51, "PERCENT", cg, "Shareholding") },
+    proceedsUse: [
+      { label: "New casual-dining restaurants", amount: k.v(50.81, "INR_CRORE", cg, "Objects of the issue"), explanation: "Invested in subsidiary FGRCS to open four restaurants." },
+      { label: "Two new banquets", amount: k.v(41.5, "INR_CRORE", cg, "Objects of the issue"), explanation: "Capital spending on banquet venues." },
+      { label: "Two central kitchens", amount: k.v(21.4, "INR_CRORE", cg, "Objects of the issue"), explanation: "Capital spending on centralised kitchens." },
+      { label: "Repay debt", amount: k.v(21, "INR_CRORE", cg, "Objects of the issue"), explanation: "Reduces borrowings." },
+      { label: "General corporate purposes", amount: k.na("INR_CRORE"), explanation: "Amount not stated in the source we used." },
+    ],
+    // The three largest of about 70 selling shareholders (₹168.76 crore in total).
+    ofsSellers: [
+      { name: "Sanjay Manohar Vazirani", type: "Promoter", amount: k.v(43.67, "INR_CRORE", cg, "Selling shareholders") },
+      { name: "Arpit Khandelwal", type: "Other", amount: k.v(35, "INR_CRORE", cg, "Selling shareholders") },
+      { name: "V'Ocean Investments Ltd", type: "Investor", amount: k.v(32.22, "INR_CRORE", cg, "Selling shareholders") },
+    ],
+    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    documents: [{ type: "RHP", sourceId: rhp }],
+    business: {
+      whatItDoes: k.c("Foodlink runs premium catering for weddings and corporate events, casual-dining restaurants and cloud kitchens, and banquet venues.", cg, "About the company"),
+      products: [
+        k.c("Premium catering for weddings and corporate events", cg, "About the company"),
+        k.c("Restaurant brands including China Bistro, India Bistro, Glocal and Art of Dum", cg, "About the company"),
+        k.c("Banquets and cloud kitchens", cg, "About the company"),
+      ],
+      customers: null,
+      revenueModel: null,
+      growthDrivers: [k.c("IPO money funds four new restaurants, two banquets and two central kitchens.", cg, "Objects of the issue")],
+      challenges: [],
+    },
+    financials: {
+      basis: "consolidated",
+      revenueBasis: "total_income",
+      note: "Total income includes other income. FY2024 borrowings were not shown in the source. In the six months to 30 Sep 2026 the company reported a loss of ₹16.15 crore on total income of ₹222.18 crore. EPS is the source's pre-IPO EPS; no RHP peer table was available.",
+      years: [
+        k.fy("FY2024", "2024-03-31", cg, { rev: 380.17, pat: -15.35, nw: 79.59, debt: null }),
+        k.fy("FY2025", "2025-03-31", cg, { rev: 455.4, pat: 14.26, nw: 106.22, debt: 35.3 }),
+        k.fy("FY2026", "2026-03-31", cg, { rev: 572.26, pat: 29.11, nw: 229.35, debt: 35.88, eps: 5.57 }, { epsSource: cg, epsLocator: "Key performance indicators: pre-IPO EPS" }),
+      ],
+    },
+    peers: [],
+    risks: [
+      { id: "r1", category: "debt_cashflow", title: "Loss in the latest six months", summary: "A loss of ₹16.15 crore on total income of ₹222.18 crore in the six months to 30 September 2026, after a ₹29.11 crore profit in FY2026.", whyItMatters: "Catering and events can be seasonal, but a half-year loss means full-year profit is not a safe guide. Check the RHP for the reason.", severity: "material", citation: k.cite(cg, "Financial information (restated): 30 Sep 2026") },
+      { id: "r2", category: "debt_cashflow", title: "Short and uneven profit record", summary: "A loss of ₹15.35 crore in FY2024, then profits of ₹14.26 crore (FY2025) and ₹29.11 crore (FY2026).", whyItMatters: "Two profitable years is a short track record for judging a price-to-earnings multiple.", severity: "caution", citation: k.cite(cg, "Financial information (restated)") },
+      { id: "r3", category: "promoter_ofs", title: "Promoters drop below 50%", summary: "Promoter holding falls from 63.40% to 49.51%, and ₹168.76 crore of the ₹360.76 crore issue (about 47%) is an offer for sale by existing shareholders, including the promoter.", whyItMatters: "Money from the offer for sale goes to the sellers, not the company.", severity: "caution", citation: k.cite(cg, "Issue details; Shareholding") },
+    ],
+    bullCase: [
+      k.c("Total income grew about 20% in FY2025 and about 26% in FY2026.", cg, "Financial information (restated)"),
+      k.c("Borrowings were ₹35.88 crore at FY2026, small next to net worth of ₹229.35 crore.", cg, "Financial information (restated)"),
+      k.c("More than half the issue (₹192 crore) is fresh capital going to the company.", cg, "Issue details"),
+    ],
+    bearCase: [
+      k.c("Loss-making in FY2024 and again in the six months to 30 Sep 2026.", cg, "Financial information (restated)"),
+      k.c("Profit was only about 5% of total income in FY2026.", cg, "Key performance indicators: PAT margin"),
+      k.c("The source showed no peer comparison, so the price cannot be checked against listed peers here.", cg, "IPO review"),
+    ],
+    listing: null,
+    gmp: gmp(k, 3.5, GMP_AS_OF_NOV, "28 Nov 2026, 8:02 pm"),
+    sources: k.sources,
+    lastReviewed: NOV_UPDATE_AT,
+  };
+}
+
+// ---------------------------------------------------------------------------
+
+function matangi(): Ipo {
+  const slug = "matangi-rubber";
+  const k = liveKit(slug, NOV_UPDATE_AT);
+  const { cg, pr, rhp } = stdSources(
+    k,
+    "Matangi Rubber",
+    "https://www.chittorgarh.com/ipo/matangi-rubber-ipo/3136/",
+    "https://www.chittorgarh.com/ipo-recommendation/matangi-rubber-ipo/3136/",
+    "https://matangirubber.com/wp-content/uploads/2026/11/Matangi_Red-Herring-Prospectus.pdf",
+    "Matangi Rubber (company website)",
+  );
+  const asOf = "NSE close on 19 Nov 2026";
+  return {
+    id: "live-matangi-rubber",
+    slug,
+    dataMode: "live",
+    company: {
+      name: "Matangi Rubber Ltd",
+      tagline: "Maker of tyres, tubes, flaps and rubber compounds, mainly for two- and three-wheelers, with five plants.",
+      sector: "Tyres & rubber products",
+      incorporated: "2004",
+    },
+    exchanges: ["NSE", "BSE"],
+    board: "Mainboard",
+    issueMethod: "Book built",
+    coverage: "partial",
+    dates: dates(k, cg, "2026-12-01", "2026-12-03", "2026-12-04", "2026-12-08"),
+    priceBand: { low: k.v(163, "INR", cg, "Price band"), high: k.v(172, "INR", cg, "Price band") },
+    faceValue: k.v(10, "INR", cg, "Issue details"),
+    lotSize: k.v(87, "SHARES", cg, "Lot size"),
+    issueSize: {
+      total: k.v(125.16, "INR_CRORE", cg, "Issue details"),
+      fresh: k.v(99.1, "INR_CRORE", cg, "Issue details"),
+      ofs: k.v(26.06, "INR_CRORE", cg, "Issue details"),
+    },
+    postIssueShares: k.v(28617281, "SHARES", cg, "Share holding post issue"),
+    promoterHolding: { pre: k.v(81.11, "PERCENT", cg, "Shareholding"), post: k.v(60.01, "PERCENT", cg, "Shareholding") },
+    proceedsUse: [
+      { label: "Repay loans", amount: k.v(45, "INR_CRORE", cg, "Objects of the issue"), explanation: "Reduces borrowings." },
+      { label: "Rubber recycling plant (Bhind)", amount: k.v(19.06, "INR_CRORE", cg, "Objects of the issue"), explanation: "New green-field facility." },
+      { label: "Solid tyres plant (Bhind)", amount: k.v(8.44, "INR_CRORE", cg, "Objects of the issue"), explanation: "New green-field facility." },
+      { label: "General corporate purposes", amount: k.na("INR_CRORE"), explanation: "Amount not stated in the source we used." },
+    ],
+    ofsSellers: [
+      { name: "Vandana Rubber & Chemicals Pvt Ltd", type: "Promoter", amount: k.v(23.44, "INR_CRORE", cg, "Selling shareholders") },
+      { name: "Anju Khanna", type: "Other", amount: k.v(1.03, "INR_CRORE", cg, "Selling shareholders") },
+      { name: "Priyanka Khanna", type: "Other", amount: k.v(1.03, "INR_CRORE", cg, "Selling shareholders") },
+      { name: "Pratyush Handa", type: "Other", amount: k.v(0.52, "INR_CRORE", cg, "Selling shareholders") },
+      { name: "Radhika Gupta", type: "Promoter", amount: k.v(0.04, "INR_CRORE", cg, "Selling shareholders") },
+    ],
+    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    documents: [{ type: "RHP", sourceId: rhp }],
+    business: {
+      whatItDoes: k.c("Matangi Rubber manufactures tyres, tyre flaps, tyre tubes and rubber compounds, mainly for two- and three-wheeler tyres, and also does contract manufacturing and job work.", cg, "About the company"),
+      products: [
+        k.c("Tyres, tubes and flaps for two- and three-wheelers", cg, "About the company"),
+        k.c("Rubber compounds, contract manufacturing and job work, from five plants in Dehradun, Bhind and Chennai", cg, "About the company"),
+      ],
+      customers: k.c("The company describes an established relationship with JK Tyre.", cg, "About the company"),
+      revenueModel: null,
+      growthDrivers: [k.c("IPO money funds new rubber-recycling and solid-tyre plants at Bhind.", cg, "Objects of the issue")],
+      challenges: [],
+    },
+    financials: {
+      basis: "consolidated",
+      revenueBasis: "total_income",
+      note: "Total income includes other income. The source notes FY2024 figures are standalone. EPS is basic EPS from the RHP peer table; the source's own pre-issue EPS figure (₹9.77) is slightly lower.",
+      years: [
+        k.fy("FY2024", "2024-03-31", cg, { rev: 91.26, pat: 4.81, nw: 40.2, debt: 61.86 }),
+        k.fy("FY2025", "2025-03-31", cg, { rev: 106.3, pat: 20.03, nw: 85.16, debt: 93.68 }),
+        k.fy("FY2026", "2026-03-31", cg, { rev: 132.22, pat: 22.33, nw: 127.75, debt: 108.91, eps: 10.36 }, { epsSource: pr!, epsLocator: "Peer comparison (from RHP Basis for Offer Price): basic EPS" }),
+      ],
+    },
+    peers: [k.peer("Ceat Ltd", 20.5, pr!, asOf), k.peer("TVS Srichakra Ltd", 49.54, pr!, asOf), k.peer("Tolins Tyres Ltd", 9.51, pr!, asOf)],
+    risks: [
+      { id: "r1", category: "debt_cashflow", title: "Borrowings close to net worth", summary: "Borrowings were ₹108.91 crore at FY2026 against net worth of ₹127.75 crore, and have risen every year since FY2024 (₹61.86 crore).", whyItMatters: "₹45 crore of the IPO goes to repaying loans, which helps, but interest still takes a share of profit.", severity: "caution", citation: k.cite(cg, "Financial information (restated)") },
+      { id: "r2", category: "concentration", title: "Possible reliance on one large customer", summary: "The company highlights its relationship with JK Tyre. The source did not say how much revenue comes from it.", whyItMatters: "If a large share of sales goes to one tyre maker, losing or renegotiating that account would hit revenue. Check the RHP's customer-concentration disclosure.", severity: "caution", citation: k.cite(cg, "About the company") },
+      { id: "r3", category: "dependence", title: "Small company with a recent profit jump", summary: "Profit jumped from ₹4.81 crore (FY2024) to ₹20.03 crore (FY2025), then grew about 11% to ₹22.33 crore in FY2026.", whyItMatters: "A single big jump can reflect one-off factors; the steadier FY2026 growth may be the better guide.", severity: "caution", citation: k.cite(cg, "Financial information (restated)") },
+    ],
+    bullCase: [
+      k.c("Profit was about 17% of total income in FY2026.", cg, "Key performance indicators: PAT margin"),
+      k.c("At the upper band, P/E on FY2026 EPS (about 16.6x) is below the median of the three peers named in the RHP.", pr!, "Peer comparison"),
+      k.c("About 79% of the issue is fresh capital going to the company.", cg, "Issue details"),
+    ],
+    bearCase: [
+      k.c("Borrowings rose from ₹61.86 crore to ₹108.91 crore between FY2024 and FY2026.", cg, "Financial information (restated)"),
+      k.c("Profit growth slowed to about 11% in FY2026.", cg, "Financial information (restated)"),
+      k.c("Peer P/E ratios range widely (about 9.5x to 49.5x), and the listed peers are much larger tyre makers.", pr!, "Peer comparison"),
+    ],
+    listing: null,
+    gmp: gmp(k, 30, GMP_AS_OF_NOV, "28 Nov 2026, 8:02 pm"),
+    sources: k.sources,
+    lastReviewed: NOV_UPDATE_AT,
+  };
+}
+
+// ---------------------------------------------------------------------------
+
+function monomark(): Ipo {
+  const slug = "monomark-engineering";
+  const k = liveKit(slug, NOV_UPDATE_AT);
+  const { cg, pr, rhp } = stdSources(
+    k,
+    "Monomark Engineering (India)",
+    "https://www.chittorgarh.com/ipo/monomark-engineering-ipo/2972/",
+    "https://www.chittorgarh.com/ipo-recommendation/monomark-engineering-ipo/2972/",
+    "https://www.sebi.gov.in/filings/public-issues/nov-2026/monomark-engineering-india-limited-rhp_105932.html",
+  );
+  const asOf = "NSE close on 30 Oct 2026";
+  return {
+    id: "live-monomark-engineering",
+    slug,
+    dataMode: "live",
+    company: {
+      name: "Monomark Engineering (India) Ltd",
+      tagline: "Industrial maintenance, metal fabrication and project-execution contractor for metals, cement and port clients; the entire issue is fresh capital.",
+      sector: "Industrial services & engineering",
+      incorporated: "2005",
+    },
+    exchanges: ["NSE", "BSE"],
+    board: "Mainboard",
+    issueMethod: "Book built",
+    coverage: "partial",
+    dates: dates(k, cg, "2026-12-02", "2026-12-04", "2026-12-07", "2026-12-09"),
+    priceBand: { low: k.v(60, "INR", cg, "Price band"), high: k.v(65, "INR", cg, "Price band") },
+    faceValue: k.v(10, "INR", cg, "Issue details"),
+    lotSize: k.v(225, "SHARES", cg, "Lot size"),
+    issueSize: {
+      total: k.v(175.5, "INR_CRORE", cg, "Issue details"),
+      fresh: k.v(175.5, "INR_CRORE", cg, "Issue details (fresh issue only)"),
+      ofs: k.v(0, "INR_CRORE", cg, "Issue details (fresh issue only)"),
+    },
+    postIssueShares: k.v(96041200, "SHARES", cg, "Share holding post issue"),
+    promoterHolding: { pre: k.v(91.37, "PERCENT", cg, "Shareholding"), post: k.v(65.69, "PERCENT", cg, "Shareholding") },
+    proceedsUse: [
+      { label: "Working capital", amount: k.v(120, "INR_CRORE", cg, "Objects of the issue"), explanation: "Funds the cash tied up in ongoing contracts." },
+      { label: "General corporate purposes", amount: k.na("INR_CRORE"), explanation: "Amount not stated in the source we used." },
+    ],
+    ofsSellers: [],
+    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    documents: [{ type: "RHP", sourceId: rhp }],
+    business: {
+      whatItDoes: k.c("Monomark provides industrial operations and maintenance, metal fabrication and project execution (EPC and erection) for metals, cement, port and engineering clients.", cg, "About the company"),
+      products: [
+        k.c("Operations and maintenance services at client plants", cg, "About the company"),
+        k.c("Metal fabrication at a 4,000 MT plant in Kapasan, Chittorgarh", cg, "About the company"),
+        k.c("Industrial project execution (EPC and erection), with a UAE subsidiary", cg, "About the company"),
+      ],
+      customers: null,
+      revenueModel: null,
+      growthDrivers: [k.c("Unexecuted order book of ₹1,761.92 crore across 28 ongoing projects as of 30 Sep 2026, about three times FY2026 total income.", cg, "About the company")],
+      challenges: [],
+    },
+    financials: {
+      basis: "consolidated",
+      revenueBasis: "total_income",
+      note: "Total income includes other income. EPS is diluted EPS from the RHP peer table; the source's own pre-issue EPS figure (₹3.75) is slightly lower.",
+      years: [
+        k.fy("FY2024", "2024-03-31", cg, { rev: 392.14, pat: 14.83, nw: 60.11, debt: 80.16 }),
+        k.fy("FY2025", "2025-03-31", cg, { rev: 477.29, pat: 18.21, nw: 73.26, debt: 84.77 }),
+        k.fy("FY2026", "2026-03-31", cg, { rev: 564.74, pat: 25.9, nw: 116.74, debt: 87.34, eps: 3.84 }, { epsSource: pr! }),
+      ],
+    },
+    peers: [
+      k.peer("Ani Integrated Services Ltd", 5.99, pr!, asOf),
+      k.peer("Thejo Engineering Ltd", 44.24, pr!, asOf),
+      k.peer("Power Mech Projects Ltd", 18.79, pr!, asOf),
+      k.peer("Thermax Ltd", 48.66, pr!, asOf),
+    ],
+    risks: [
+      { id: "r1", category: "debt_cashflow", title: "Thin profit margins", summary: "Profit was ₹25.90 crore on ₹564.74 crore of total income in FY2026 (about 4.6%).", whyItMatters: "With thin margins, small cost overruns on contracts can wipe out much of the profit.", severity: "caution", citation: k.cite(cg, "Financial information (restated)") },
+      { id: "r2", category: "debt_cashflow", title: "Working-capital-heavy business", summary: "₹120 crore of the ₹175.50 crore raised (about 68%) goes to working capital.", whyItMatters: "Contractors often wait a long time to be paid. Money spent on working capital does not build new capacity.", severity: "caution", citation: k.cite(cg, "Objects of the issue") },
+      { id: "r3", category: "dependence", title: "Peers are not closely comparable", summary: "The RHP says its listed peers are not strictly comparable, and their P/E ratios range from about 6x to 49x.", whyItMatters: "A wide, loosely matched peer set makes the valuation comparison a weak guide.", severity: "caution", citation: k.cite(pr!, "Peer comparison") },
+    ],
+    bullCase: [
+      k.c("Total income grew about 22% (FY2025) and 18% (FY2026); profit grew about 42% in FY2026.", cg, "Financial information (restated)"),
+      k.c("The entire issue is fresh capital going to the company.", cg, "Issue details"),
+      k.c("At the upper band, P/E on FY2026 diluted EPS (about 16.9x) is below the median of the peers named in the RHP.", pr!, "Peer comparison"),
+    ],
+    bearCase: [
+      k.c("Profit is under 5% of total income.", cg, "Financial information (restated)"),
+      k.c("Borrowings have edged up each year, from ₹80.16 crore (FY2024) to ₹87.34 crore (FY2026).", cg, "Financial information (restated)"),
+      k.c("Most of the money raised goes to working capital rather than growth assets.", cg, "Objects of the issue"),
+    ],
+    listing: null,
+    gmp: gmp(k, 20, GMP_AS_OF_NOV, "28 Nov 2026, 8:02 pm"),
+    sources: k.sources,
+    lastReviewed: NOV_UPDATE_AT,
+  };
+}
+
+export const LIVE_IPOS: Ipo[] = [jio(), paras(), tonbo(), smt(), zetwerk(), eaaa(), sfc(), bls(), foodlink(), matangi(), monomark()];

@@ -5,11 +5,14 @@
  */
 import type { Citation, Claim, FinancialYear, Peer, Source, SourcedValue, Unit, VerificationStatus } from "@/lib/types";
 
-/** When the dataset was compiled. */
+/** When the original dataset was compiled. */
 export const COMPILED_AT = "2026-10-25T09:00:00.000+05:30";
-const ACCESSED = COMPILED_AT;
+/** When the late-November batch of IPOs was added. */
+export const NOV_UPDATE_AT = "2026-11-28T12:00:00.000+05:30";
 
-export function liveKit(slug: string) {
+/** `accessed` is when this IPO's sources were retrieved; it stamps every value and source. */
+export function liveKit(slug: string, accessed: string = COMPILED_AT) {
+  const ACCESSED = accessed;
   const sources: Source[] = [];
 
   function source(key: string, s: Omit<Source, "id" | "accessedAt">): string {

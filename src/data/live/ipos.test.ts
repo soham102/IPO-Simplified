@@ -41,6 +41,26 @@ describe("curated live dataset", () => {
     });
   });
 
+  it("statuses as of 28 Nov 2026 include the late-November batch as open/upcoming", () => {
+    const status = Object.fromEntries(LIVE_IPOS.map((i) => [i.slug, deriveStatus(i.dates, "2026-11-28")]));
+    expect(status).toMatchObject({
+      "foodlink-fb-holdings": "open",
+      "matangi-rubber": "upcoming",
+      "monomark-engineering": "upcoming",
+      "bls-polymers": "listed",
+    });
+  });
+
+  it("P/E at upper band for the late-November batch matches the cited EPS", () => {
+    const pe = (slug: string) => {
+      const v = computeValuation(LIVE_IPOS.find((i) => i.slug === slug)!).peUpper;
+      return v.kind === "ok" ? v.value : null;
+    };
+    expect(pe("foodlink-fb-holdings")).toBeCloseTo(34.29, 1); // source: 34.29x pre-IPO
+    expect(pe("matangi-rubber")).toBeCloseTo(16.6, 1);
+    expect(pe("monomark-engineering")).toBeCloseTo(16.93, 1);
+  });
+
   it("P/E at upper band matches the source's own KPI where given", () => {
     const pe = (slug: string) => {
       const v = computeValuation(LIVE_IPOS.find((i) => i.slug === slug)!).peUpper;
@@ -64,14 +84,19 @@ describe("curated live dataset", () => {
     }
   });
 
-  it("every pre-listing IPO has a timestamped, cited GMP; listed ones have none", () => {
+  it("any recorded GMP is cited, timestamped and predates listing", () => {
     for (const ipo of LIVE_IPOS) {
+      if (ipo.gmp == null) continue;
+      expect(ipo.gmp.citation).toBeTruthy();
+      expect(ipo.gmp.period).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(ipo.gmp.period!.slice(0, 10) < ipo.dates.listing.value!).toBe(true);
+    }
+  });
+
+  it("the original 25 Oct batch has a GMP for every IPO not yet listed on that date", () => {
+    for (const ipo of LIVE_IPOS.filter((i) => i.lastReviewed.startsWith("2026-10-25"))) {
       const listed = deriveStatus(ipo.dates, "2026-10-25") === "listed";
-      if (listed) expect(ipo.gmp ?? null).toBeNull();
-      else {
-        expect(ipo.gmp?.citation).toBeTruthy();
-        expect(ipo.gmp?.period).toMatch(/^2026-10-25T/);
-      }
+      expect(ipo.gmp ?? null)[listed ? "toBeNull" : "toBeTruthy"]();
     }
   });
 });
