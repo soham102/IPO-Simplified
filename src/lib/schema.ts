@@ -137,6 +137,18 @@ export const ipoSchema = z
       })
       .nullable(),
     gmp: num.nullable().optional(),
+    subscription: z
+      .object({
+        qib: num,
+        nii: num,
+        retail: num,
+        employee: num.nullable().optional(),
+        total: num,
+        asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}T/, "Expected an ISO timestamp"),
+        final: z.boolean(),
+      })
+      .nullable()
+      .optional(),
     sources: z.array(source),
     lastReviewed: z.string().min(1),
   })

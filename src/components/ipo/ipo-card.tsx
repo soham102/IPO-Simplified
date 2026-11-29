@@ -6,6 +6,7 @@ import type { IpoSummary } from "@/lib/types";
 import { CoverageBadge, IpoStatusBadge, VerificationTag } from "@/components/ui/indicators";
 import { Term } from "@/components/ui/term";
 import { Value } from "@/components/ui/value";
+import { SubscriptionRow, subscriptionRelevant } from "./subscription";
 import { WatchButton } from "./watch-button";
 
 function priceBand(s: IpoSummary) {
@@ -68,6 +69,7 @@ export function IpoCard({ ipo }: { ipo: IpoSummary }) {
       </dl>
 
       {ipo.status !== "listed" && <GmpRow ipo={ipo} />}
+      {subscriptionRelevant(ipo.status, ipo.subscription) && <SubscriptionRow sub={ipo.subscription} publisher={ipo.subscriptionPublisher} />}
 
       <div className="mt-4 flex items-center justify-between pt-1">
         <CoverageBadge coverage={ipo.coverage} />

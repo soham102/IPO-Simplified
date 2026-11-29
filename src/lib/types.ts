@@ -201,6 +201,27 @@ export interface ListingPerformance {
   latest: SourcedValue; // ₹, latest available close (period = as-of date)
 }
 
+/**
+ * Bid-to-offer multiples ("times subscribed") by investor category, from one
+ * snapshot. Like GMP this measures demand, not quality: shown for reference
+ * only and never used in any assessment.
+ */
+export interface Subscription {
+  /** Qualified institutional buyers, excluding the anchor portion. */
+  qib: SourcedValue;
+  /** Non-institutional investors (bids above ₹2 lakh). */
+  nii: SourcedValue;
+  /** Retail individual investors (bids up to ₹2 lakh). */
+  retail: SourcedValue;
+  /** Employee quota, when the issue has one. */
+  employee?: SourcedValue | null;
+  total: SourcedValue;
+  /** ISO timestamp of the snapshot. */
+  asOf: string;
+  /** True when this is the closing-day figure; false for an intra-issue snapshot. */
+  final: boolean;
+}
+
 export interface Ipo {
   id: string;
   slug: string;
@@ -234,6 +255,8 @@ export interface Ipo {
    * and unregulated: shown for reference only, never used in any assessment.
    */
   gmp?: SourcedValue | null;
+  /** Subscription multiples by category. Reference only, never an assessment input. */
+  subscription?: Subscription | null;
   sources: Source[];
   /** ISO timestamp of the last editorial review of this IPO. */
   lastReviewed: string;
@@ -262,5 +285,7 @@ export interface IpoSummary {
   /** Only populated before listing. */
   gmp: SourcedValue | null;
   gmpPublisher: string | null;
+  subscription: Subscription | null;
+  subscriptionPublisher: string | null;
   lastReviewed: string;
 }

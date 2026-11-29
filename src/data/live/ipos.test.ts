@@ -93,6 +93,38 @@ describe("curated live dataset", () => {
     }
   });
 
+  it("every IPO explains how it makes money and who its customers are, with a citation", () => {
+    for (const ipo of LIVE_IPOS) {
+      expect(ipo.business?.revenueModel?.citation, ipo.slug).toBeTruthy();
+      expect(ipo.business?.customers?.citation, ipo.slug).toBeTruthy();
+    }
+  });
+
+  it("subscription never changes any assessment label", () => {
+    for (const ipo of LIVE_IPOS) {
+      const base = assessAll(ipo).map((a) => a.label);
+      const x = (v: { value: number | null }) => ({ ...v, value: (v.value ?? 1) * 1000 });
+      const s = ipo.subscription;
+      const tweaked = { ...ipo, subscription: s ? { ...s, qib: x(s.qib), nii: x(s.nii), retail: x(s.retail), total: x(s.total) } : null };
+      expect(assessAll(tweaked as typeof ipo).map((a) => a.label)).toEqual(base);
+    }
+  });
+
+  it("any recorded subscription is cited, falls within the bidding window, and is final only on the closing day", () => {
+    for (const ipo of LIVE_IPOS) {
+      const s = ipo.subscription;
+      if (s == null) continue;
+      for (const v of [s.qib, s.nii, s.retail, s.total]) {
+        expect(v.citation).toBeTruthy();
+        expect(v.unit).toBe("RATIO");
+      }
+      const day = s.asOf.slice(0, 10);
+      expect(day >= ipo.dates.open.value!).toBe(true);
+      expect(day <= ipo.dates.close.value!).toBe(true);
+      expect(s.final).toBe(day === ipo.dates.close.value);
+    }
+  });
+
   it("the original 25 Oct batch has a GMP for every IPO not yet listed on that date", () => {
     for (const ipo of LIVE_IPOS.filter((i) => i.lastReviewed.startsWith("2026-10-25"))) {
       const listed = deriveStatus(ipo.dates, "2026-10-25") === "listed";

@@ -1,10 +1,11 @@
 import { CalendarDays, Lock } from "lucide-react";
 import { sharePct } from "@/lib/finance";
-import { formatNumber } from "@/lib/format";
+import { deriveStatus, formatNumber, todayIST } from "@/lib/format";
 import type { Ipo } from "@/lib/types";
 import { SourceRef } from "@/components/ui/source-ref";
 import { Term } from "@/components/ui/term";
 import { Value } from "@/components/ui/value";
+import { SubscriptionBreakdown, subscriptionRelevant } from "@/components/ipo/subscription";
 import { Callout, Panel, SectionTitle } from "./section";
 
 export function StructureSection({ ipo }: { ipo: Ipo }) {
@@ -94,6 +95,12 @@ export function StructureSection({ ipo }: { ipo: Ipo }) {
           )}
         </Panel>
       </div>
+
+      {subscriptionRelevant(deriveStatus(ipo.dates, todayIST()), ipo.subscription) && (
+        <Panel title={<Term id="subscription">How much the IPO was subscribed</Term>}>
+          <SubscriptionBreakdown slug={ipo.slug} sub={ipo.subscription ?? null} />
+        </Panel>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel title={<Term id="promoter">Promoter holding</Term>}>
