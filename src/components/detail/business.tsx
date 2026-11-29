@@ -6,7 +6,7 @@ import { SourceRef } from "@/components/ui/source-ref";
 import { Panel, SectionTitle } from "./section";
 
 function ClaimText({ c, slug }: { c: Claim | null; slug: string }) {
-  if (!c) return <span className="text-ink-3 italic">Not yet summarised from the offer document. See the RHP linked under Sources.</span>;
+  if (!c) return <span className="text-ink-3 italic">Not disclosed in the offer-document summary or other sources we could read.</span>;
   return (
     <>
       {c.text} <SourceRef slug={slug} citation={c.citation} className="ml-0.5 align-middle" />
@@ -64,7 +64,7 @@ export function BusinessSection({ ipo }: { ipo: Ipo }) {
           <ClaimList items={b.growthDrivers} slug={ipo.slug} empty="No growth drivers identified from the sources reviewed." />
         </Panel>
         <Panel title={<span className="inline-flex items-center gap-2"><AlertTriangle className="size-4 text-warn" aria-hidden />Biggest challenges</span>}>
-          <ClaimList items={b.challenges} slug={ipo.slug} empty="No challenges identified from the sources reviewed." />
+          <ClaimList items={b.challenges} slug={ipo.slug} empty="We could not read this IPO's risk factors from the prospectus yet. The Risks tab lists the concerns we could source." />
         </Panel>
       </div>
       {b.detail && (

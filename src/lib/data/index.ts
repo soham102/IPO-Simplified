@@ -79,6 +79,8 @@ export function toSummary(ipo: Ipo, today = todayIST()): IpoSummary {
     // GMP stops being meaningful once real trading starts.
     gmp: status === "listed" ? null : (ipo.gmp ?? null),
     gmpPublisher: ipo.sources.find((s) => s.id === ipo.gmp?.citation?.sourceId)?.publisher ?? null,
+    subscription: ipo.subscription ?? null,
+    subscriptionPublisher: ipo.sources.find((s) => s.id === ipo.subscription?.total.citation?.sourceId)?.publisher ?? null,
     lastReviewed: ipo.lastReviewed,
   };
 }

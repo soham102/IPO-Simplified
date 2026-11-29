@@ -17,6 +17,7 @@ import { Callout, SectionTitle } from "@/components/detail/section";
 import { SourcesSection } from "@/components/detail/sources";
 import { StructureSection } from "@/components/detail/structure";
 import { ValuationSection } from "@/components/detail/valuation";
+import { SubscriptionTile, subscriptionRelevant } from "@/components/ipo/subscription";
 import { WatchButton } from "@/components/ipo/watch-button";
 import { ReportErrorButton } from "@/components/layout/report-error";
 import { DetailLevelToggle } from "@/components/ui/detail-level";
@@ -48,6 +49,9 @@ export default async function IpoPage({ params }: PageProps<"/ipos/[slug]">) {
   const showGmp = summary.status !== "listed";
   const gmp = summary.gmp?.value ?? null;
   const gmpPct = gmp != null ? safeDivide(gmp * 100, ipo.priceBand.high.value) : null;
+  const showSubs = subscriptionRelevant(summary.status, ipo.subscription);
+  const tileCount = 5 + (showGmp ? 1 : 0) + (showSubs ? 1 : 0);
+  const lgCols = { 5: "lg:grid-cols-5", 6: "lg:grid-cols-6", 7: "lg:grid-cols-4 xl:grid-cols-7" }[tileCount];
   const assessments = assessAll(ipo);
   const valuation = assessments.find((a) => a.category === "valuation")!;
   const band =
@@ -111,7 +115,7 @@ export default async function IpoPage({ params }: PageProps<"/ipos/[slug]">) {
           </div>
         </div>
 
-        <dl className={`card mt-6 grid grid-cols-2 gap-x-6 gap-y-4 p-5 sm:grid-cols-3 ${showGmp ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
+        <dl className={`card mt-6 grid grid-cols-2 gap-x-6 gap-y-4 p-5 sm:grid-cols-3 ${lgCols}`}>
           <div>
             <dt className="text-xs text-ink-3">Price band</dt>
             <dd className="mt-1 font-semibold num">{band ?? <Value v={null} />}</dd>
@@ -134,6 +138,7 @@ export default async function IpoPage({ params }: PageProps<"/ipos/[slug]">) {
             <dt className="text-xs text-ink-3">Issue size</dt>
             <dd className="mt-1 font-semibold"><Value v={ipo.issueSize.total} /></dd>
           </div>
+          {showSubs && <SubscriptionTile slug={ipo.slug} sub={ipo.subscription ?? null} />}
           {showGmp && (
             <div>
               <dt className="text-xs text-ink-3">

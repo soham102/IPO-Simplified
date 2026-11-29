@@ -8,12 +8,17 @@
  *
  * Deliberately NOT included (shown as unavailable instead): operating cash
  * flow where no source gave it, peer revenue/margins, RHP risk-factor text,
- * post-listing price history and subscription figures.
+ * post-listing price history.
+ *
+ * Subscription multiples (added 29 Nov 2026) are recorded only where the
+ * source showed a timestamped category-wise table. For Jio, Paras, Tonbo,
+ * SMT and Zetwerk the source gave an untimestamped total that contradicted
+ * its own headline, with category rows paywalled, so they are left out.
  *
  * GMP (grey market premium) is unofficial. It is recorded with its source and
  * timestamp for display on cards only and is never used in any assessment.
  */
-import type { Ipo, ListingPerformance } from "@/lib/types";
+import type { Ipo, ListingPerformance, LockIn, Subscription } from "@/lib/types";
 import { COMPILED_AT, liveKit, NOV_UPDATE_AT } from "./kit";
 
 type Kit = ReturnType<typeof liveKit>;
@@ -65,6 +70,69 @@ function gmp(k: Kit, value: number, asOf = GMP_AS_OF, when = "25 Oct 2026, 1:37 
   return k.v(value, "INR", src, `GMP as of ${when} IST`, asOf);
 }
 
+/** When the SEBI abridged prospectuses and anchor lock-in tables were read. */
+const ABRIDGED_READ_AT = "2026-11-29T12:00:00.000+05:30";
+
+/**
+ * SEBI abridged prospectus: the regulator-mandated summary of the RHP. Source of
+ * the revenue mix, customer and risk-factor points added on 29 Nov 2026.
+ */
+function abridged(k: Kit, name: string, url: string) {
+  const id = k.source("abr", {
+    title: `${name}: Abridged Prospectus (SEBI-mandated summary of the RHP)`,
+    kind: "sebi_offer_document",
+    publisher: "SEBI",
+    url,
+    documentDate: null,
+  });
+  k.sources.find((x) => x.id === id)!.accessedAt = ABRIDGED_READ_AT;
+  return id;
+}
+
+/** Anchor-investor lock-in: 50% for 30 days after allotment, the rest for 90 days. */
+function anchorLockIn(k: Kit, src: string, half: string, rest: string): LockIn {
+  return {
+    description: `Anchor investors: half of their shares are locked in until ${half} (30 days) and the rest until ${rest} (90 days). Once these dates pass, those shares can be sold on the market.`,
+    citation: k.cite(src, "IPO anchor investors: lock-in end dates"),
+    status: "unverified",
+  };
+}
+
+const PRE_ANCHOR_NOTE = "Anchor investors have not been allotted yet. Their lock-in end dates are fixed once the anchor round closes, the day before the issue opens.";
+
+/** When the subscription figures were retrieved. */
+const SUBS_RETRIEVED_AT = "2026-11-29T12:00:00.000+05:30";
+
+/** Category-wise subscription snapshot (times subscribed). Reference only, never an assessment input. */
+function subscription(
+  k: Kit,
+  name: string,
+  url: string,
+  f: { qib: number; nii: number; retail: number; total: number },
+  asOf: string,
+  label: string,
+  final: boolean,
+): Subscription {
+  const src = k.source("subs", {
+    title: `${name} IPO: subscription status by investor category`,
+    kind: "data_provider",
+    publisher: "Chittorgarh.com",
+    url,
+    documentDate: asOf.slice(0, 10),
+  });
+  // The rest of this record was compiled earlier; stamp these values with when they were actually retrieved.
+  k.sources.find((x) => x.id === src)!.accessedAt = SUBS_RETRIEVED_AT;
+  const sv = (value: number, cat: string) => ({ ...k.v(value, "RATIO", src, `Subscription status: ${cat}`, label), updatedAt: SUBS_RETRIEVED_AT });
+  return {
+    qib: sv(f.qib, "QIB (ex-anchor)"),
+    nii: sv(f.nii, "NII"),
+    retail: sv(f.retail, "Retail"),
+    total: sv(f.total, "Total"),
+    asOf,
+    final,
+  };
+}
+
 function dates(k: Kit, src: string, open: string, close: string, allot: string, listing: string, listed = false) {
   return {
     open: k.v(open, "DATE", src, "IPO timeline"),
@@ -85,7 +153,6 @@ function listing(k: Kit, src: string, date: string, open: number, close: number)
   };
 }
 
-const LOCKIN_NOTE = "Lock-in details are in the RHP's Capital Structure section and have not yet been summarised here.";
 
 // ---------------------------------------------------------------------------
 
@@ -99,6 +166,7 @@ function jio(): Ipo {
     "https://www.chittorgarh.com/ipo-recommendation/jio-platforms-ipo/3152/",
     "https://www.sebi.gov.in/filings/public-issues/oct-2026/jio-platforms-limited-rhp_105274.html",
   );
+  const ab = abridged(k, "Jio Platforms", "https://www.sebi.gov.in/filings/public-issues/oct-2026/jio-platforms-limited-rhp_105274.html");
   const fp = k.source("5paisa", {
     title: "Jio Platforms IPO financials: FY26 revenue and profit",
     kind: "data_provider",
@@ -139,7 +207,7 @@ function jio(): Ipo {
       { label: "General corporate purposes", amount: k.na("INR_CRORE"), explanation: "Amount not stated in the source we used." },
     ],
     ofsSellers: [],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Tue, 24 Nov 2026", "Sat, 23 Jan 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("Jio Platforms operates digital connectivity, consumer applications, enterprise solutions, cloud services, IoT and AI, with pan-India 4G/5G and fibre networks.", cg, "About the company"),
@@ -149,9 +217,14 @@ function jio(): Ipo {
         k.c("Consumer apps, enterprise solutions, cloud, IoT and AI services", cg, "About the company"),
       ],
       customers: k.c("Its subsidiary Reliance Jio served 533.3 million customers as of 30 June 2026.", cg, "About the company"),
-      revenueModel: null,
+      revenueModel: k.c("Mainly sells mobile and home broadband plans (4G, 5G, JioFiber, AirFiber) to consumers. Streaming, cloud and AI apps are bundled into those plans rather than sold separately, and businesses buy connectivity, cloud and IoT services on contract subscriptions. Connectivity is substantially all revenue, and India was 96.62% of FY2026 revenue.", ab, "Abridged Prospectus: Business overview; Key geographies"),
       growthDrivers: [],
-      challenges: [],
+      challenges: [
+        k.c("Its subsidiary Reliance Jio Infocomm contributed 87.74% of FY2026 revenue, so group results depend on that one company.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Telecom licences and spectrum are critical; failing to renew them or win spectrum auctions would materially hurt the business.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Depends on agreements with Reliance Group companies, including Reliance Retail for distributing prepaid connectivity, and shares the \"Jio\" brand with them.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Relies on a limited group of tower and optic-fibre infrastructure providers; disruptions there or in its own network could interrupt service.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -198,6 +271,7 @@ function paras(): Ipo {
     "https://www.chittorgarh.com/ipo-recommendation/paras-healthcare-ipo/2256/",
     "https://www.sebi.gov.in/filings/public-issues/oct-2026/paras-healthcare-limited-rhp_105284.html",
   );
+  const ab = abridged(k, "Paras Healthcare", "https://www.sebi.gov.in/filings/public-issues/oct-2026/paras-healthcare-limited-rhp_105284.html");
   const asOf = "BSE close on 5 Oct 2026";
   return {
     id: "live-paras-healthcare",
@@ -232,15 +306,20 @@ function paras(): Ipo {
       { name: "Dharminder Kumar Nagar", type: "Promoter", amount: k.v(300, "INR_CRORE", cg, "Selling shareholders") },
       { name: "Commelina Ltd", type: "Investor", amount: k.v(650, "INR_CRORE", cg, "Selling shareholders") },
     ],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Tue, 24 Nov 2026", "Sat, 23 Jan 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("Paras Healthcare runs specialty hospitals providing advanced (tertiary and quaternary) care across North India, Bihar and Jharkhand: 8 hospitals with 2,211 beds as of 30 June 2026.", cg, "About the company"),
-      products: [k.c("Cardiac sciences, oncology, neurosciences and renal sciences together contributed 75.30% of revenue in FY2026.", cg, "About the company")],
-      customers: null,
-      revenueModel: null,
+      products: [k.c("Cardiac, oncology, neuro, gastro, orthopaedic and renal care (CONGOR specialties) together contributed 74.70% of revenue from operations in FY2026.", ab, "Abridged Prospectus: Risk factor 6")],
+      customers: k.c("Patients, who pay in one of three ways: out of pocket (self-pay), through insurance and third-party administrators (TPAs), or through government schemes and public sector undertakings.", ab, "Abridged Prospectus: Industries served and typical customers"),
+      revenueModel: k.c("Earns from treating patients: in-patient and out-patient hospital services, pharmacy sales and other operating revenue, all in India. High-acuity specialties (cardiac, oncology, neuro, gastro, orthopaedics and renal, which it calls CONGOR) were 74.70% of FY2026 revenue.", ab, "Abridged Prospectus: Business overview; Risk factor 6"),
       growthDrivers: [],
-      challenges: [],
+      challenges: [
+        k.c("Two subsidiaries, Paras Healthcare (Ranchi) and Plus Medicare Hospitals, together lost ₹52.09 crore in FY2026 and are not yet profitable.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Staff attrition among doctors, nurses and support staff was 60.38% in FY2026.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Five of its eight hospitals are in North India and produced 66.07% of FY2026 revenue, so regional problems would hit hard.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Contingent liabilities were 89.55% of net worth as of 30 June 2026; if they materialise they could hit profits and cash.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -298,6 +377,7 @@ function tonbo(): Ipo {
     "https://www.chittorgarh.com/ipo-recommendation/tonbo-imaging-india-ipo/3215/",
     "https://www.sebi.gov.in/filings/public-issues/oct-2026/tonbo-imaging-india-limited-rhp_105141.html",
   );
+  const ab = abridged(k, "Tonbo Imaging India", "https://www.sebi.gov.in/filings/public-issues/oct-2026/tonbo-imaging-india-limited-rhp_105141.html");
   const asOf = "BSE close on 7 Oct 2026";
   return {
     id: "live-tonbo-imaging-india",
@@ -326,15 +406,20 @@ function tonbo(): Ipo {
     promoterHolding: { pre: k.v(18.58, "PERCENT", cg, "Promoter holding"), post: k.v(14.56, "PERCENT", cg, "Promoter holding") },
     proceedsUse: [],
     ofsSellers: [],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Thu, 19 Nov 2026", "Mon, 18 Jan 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("Tonbo designs, develops and manufactures electro-optic and infrared (EO/IR) imaging, embedded vision, communication, guidance and surveillance systems for defence and security customers.", cg, "About the company"),
       products: [k.c("Thermal and night-vision imaging, embedded vision, guidance and surveillance systems", cg, "About the company")],
-      customers: k.c("More than 28,000 systems deployed across 24 countries.", cg, "Key strengths"),
-      revenueModel: null,
+      customers: k.c("Armed forces, police, paramilitary and other security forces, including NATO forces, US Special Operations Command, homeland-security agencies and global defence OEMs. The top 5 customers were 53.03% of FY2026 revenue and 86.36% of FY2025 revenue.", ab, "Abridged Prospectus: Industries served and typical customers; Top 5 customers"),
+      revenueModel: k.c("Sells defence electronics (thermal imaging, night vision, targeting and seeker systems), mostly through short-term, tender-based contracts. Tactical systems were 58.37% of FY2026 revenue. Its geographic mix swings sharply: India was 93.06% of FY2026 revenue, but in FY2025 Europe was 65.34% and India 33.49%.", ab, "Abridged Prospectus: Segment reporting and revenue contribution; Key geographies; Risk factor 10"),
       growthDrivers: [k.c("Approved supplier under 'Make in India', with export capability free of US ITAR restrictions.", cg, "Key strengths")],
-      challenges: [],
+      challenges: [
+        k.c("Orders follow government budgets and tenders, which makes revenue cyclical and hard to predict.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("The top 10 suppliers accounted for 68.77% of total expenses in FY2026, and some critical components come from a few global suppliers.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Highly regulated industry: losing or failing to renew defence licences and approvals would hurt operations.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Strict customer quality standards can trigger order cancellations, liquidated damages or performance bank guarantees if not met.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -386,6 +471,7 @@ function smt(): Ipo {
     "https://www.chittorgarh.com/ipo-recommendation/sahajanand-medical-technologies-ipo/2550/",
     "https://www.sebi.gov.in/filings/public-issues/oct-2026/sahajanand-medical-technologies-limited-rhp_105149.html",
   );
+  const ab = abridged(k, "Sahajanand Medical Technologies", "https://www.sebi.gov.in/filings/public-issues/oct-2026/sahajanand-medical-technologies-limited-rhp_105149.html");
   const asOf = "BSE close on 6 Oct 2026";
   return {
     id: "live-sahajanand-medical-technologies",
@@ -420,15 +506,20 @@ function smt(): Ipo {
       { name: "Kotak Pre-IPO Opportunities Fund", type: "Investor", amount: k.na("INR_CRORE") },
       { name: "NHPEA Sparkle Holding BV", type: "Investor", amount: k.na("INR_CRORE") },
     ],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Thu, 19 Nov 2026", "Mon, 18 Jan 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("Sahajanand Medical Technologies makes devices for treating blocked arteries and heart-valve disease, including coronary stents, balloons and TAVI (transcatheter heart valve) devices.", cg, "About the company"),
       products: [k.c("Coronary stents and balloons", cg, "About the company"), k.c("Structural heart devices including TAVI", cg, "About the company")],
-      customers: k.c("Products were marketed in 77 countries in FY2026 through direct, hybrid and distributor-led models.", cg, "About the company"),
-      revenueModel: null,
+      customers: k.c("Hospitals, interventional cardiologists and surgeons, hospital purchasing agents, government tendering agencies and distributors, across 77 countries in FY2026. The top 5 distributors were 9.77% of FY2026 revenue.", ab, "Abridged Prospectus: Industries served and typical customers; Top 5 distributors"),
+      revenueModel: k.c("Sells cardiovascular devices it makes. In FY2026, vascular intervention products (coronary stents and balloons) were 61.14% of revenue, structural heart products (TAVI valves, occluders) 16.77%, and others 22.09%. By region: Europe 38.66%, rest of world 35.21%, India 26.13%.", ab, "Abridged Prospectus: Segment reporting and revenue contribution; Key geographies"),
       growthDrivers: [],
-      challenges: [],
+      challenges: [
+        k.c("One stent, Supraflex Cruz, contributed 37.17% of FY2026 revenue; any setback to it would hit sales.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("The top 10 suppliers provided 59.15% of FY2026 purchases, and a single supplier provides certain components.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Extensive regulation, including possible price controls on medical devices in India, could limit sales or pricing.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Exposed to foreign-exchange swings, since most revenue comes from outside India.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -474,6 +565,7 @@ function zetwerk(): Ipo {
     null,
     "https://www.sebi.gov.in/filings/public-issues/oct-2026/zetwerk-manufacturing-businesses-limited-rhp_105195.html",
   );
+  const ab = abridged(k, "Zetwerk Manufacturing Businesses", "https://www.sebi.gov.in/filings/public-issues/oct-2026/zetwerk-manufacturing-businesses-limited-rhp_105195.html");
   return {
     id: "live-zetwerk",
     slug,
@@ -505,15 +597,20 @@ function zetwerk(): Ipo {
       { label: "Acquisitions (inorganic growth)", amount: k.v(533.84, "INR_CRORE", cg, "Objects of the issue"), explanation: "Earmarked for buying other businesses; targets are typically not named in advance." },
     ],
     ofsSellers: [],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Thu, 19 Nov 2026", "Mon, 18 Jan 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("Zetwerk is a managed marketplace connecting industrial and consumer companies with a global network of manufacturing partners for custom and large-scale production.", cg, "About the company"),
       products: [k.c("Custom and large-scale manufacturing delivered through partner factories, managed via its Zetwerk OS software", cg, "About the company")],
-      customers: k.c("More than 1,100 customers across 25+ countries, served through 10,000+ suppliers.", cg, "About the company"),
-      revenueModel: null,
+      customers: k.c("Companies of all sizes in utilities, renewables, consumer electronics, AI infrastructure, aerospace and defence, oil and gas, and industrial automation. The top 5 customers were 26.87% of FY2026 revenue.", ab, "Abridged Prospectus: Industries served and typical customers; Top 5 customers"),
+      revenueModel: k.c("Two segments. Manufacturing (energy products, precision parts and capital goods, made in its own 26 plants or by partner suppliers) was 58.91% of FY2026 revenue. Ecosystem (Terra91), which buys industrial commodities from suppliers and resells them to customers, was 41.09%. India was 82.54% of FY2026 revenue and the USA 14.33%.", ab, "Abridged Prospectus: Segment reporting and revenue contribution; Key geographies"),
       growthDrivers: [],
-      challenges: [],
+      challenges: [
+        k.c("Lost ₹964.39 crore from continuing operations in FY2026 and has been loss-making in each of the last three years.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Depends on third-party suppliers for manufacturing and raw materials; the top 10 were 38.18% of FY2026 expenses.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Many customers have no firm long-term purchase commitments, so orders can be cut, cancelled or delayed.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Its statutory auditors included emphasis of matters and modifications in their reports.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -588,7 +685,7 @@ function eaaa(): Ipo {
     promoterHolding: { pre: k.v(95.03, "PERCENT", cg, "Shareholding"), post: k.v(83.88, "PERCENT", cg, "Shareholding") },
     proceedsUse: [],
     ofsSellers: [{ name: "Edelweiss Securities & Investments Pvt Ltd", type: "Promoter", amount: k.v(1200, "INR_CRORE", cg, "Selling shareholder") }],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Fri, 27 Nov 2026", "Tue, 26 Jan 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("EAAA is an alternative investment manager focused on India's real assets (infrastructure, commercial real estate) and private credit, managing funds for institutional investors and wealthy individuals.", cg, "About the company"),
@@ -596,8 +693,8 @@ function eaaa(): Ipo {
         k.c("10 active Real Assets funds, including two Infrastructure Investment Trusts (InvITs)", cg, "About the company"),
         k.c("16 active Private Credit funds", cg, "About the company"),
       ],
-      customers: k.c("Assets under management of about ₹95,345 crore as of 30 June 2026.", cg, "About the company"),
-      revenueModel: null,
+      customers: k.c("Institutional investors, high and ultra-high net worth individuals, and family offices, in India and abroad.", cg, "About the company"),
+      revenueModel: k.c("An alternative asset manager with two verticals: Real Assets (infrastructure, commercial real estate, perpetual capital, energy transition) and Private Credit (performing credit, special situations, real estate credit), plus portfolio management services. It manages ₹95,345 crore of assets, of which ₹48,623 crore is fee-paying, as of 30 June 2026.", cg, "About the company"),
       growthDrivers: [],
       challenges: [],
     },
@@ -637,6 +734,7 @@ function eaaa(): Ipo {
     ],
     listing: null,
     gmp: gmp(k, 36),
+    subscription: subscription(k, "EAAA India Alternatives", "https://www.chittorgarh.com/ipo/eaaa-india-alternatives-ipo/2061/", { qib: 13.8, nii: 4.81, retail: 1.08, total: 5.51 }, "2026-10-28T17:54:49+05:30", "Day 3 (final), 28 Oct 2026, 5:54 pm IST", true),
     sources: k.sources,
     lastReviewed: COMPILED_AT,
   };
@@ -655,6 +753,7 @@ function sfc(): Ipo {
     "https://sfcenvironment.com/wp-content/uploads/2026/10/SFC-Environmental-Technologies-Ltd_RHP-1.pdf",
     "SFC Environmental Technologies (company website)",
   );
+  const ab = abridged(k, "SFC Environmental Technologies", "https://www.sebi.gov.in/sebi_data/commondocs/oct-2026/SFC%20Environmental%20Technologies%20Ltd.%20%20-%20Abridged%20Prospectus_p.pdf");
   const asOf = "BSE close on 16 Oct 2026";
   return {
     id: "live-sfc-environmental-technologies",
@@ -687,7 +786,7 @@ function sfc(): Ipo {
       { label: "General corporate purposes", amount: k.na("INR_CRORE"), explanation: "Amount not stated in the source we used." },
     ],
     ofsSellers: [],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Sat, 28 Nov 2026", "Wed, 27 Jan 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("SFC builds and supplies technology for wastewater treatment, recycling and reuse, and solid-waste management, using its proprietary C-Tech (advanced SBR) and OREX technologies.", cg, "About the company"),
@@ -695,10 +794,15 @@ function sfc(): Ipo {
         k.c("Wastewater treatment plants: 728 installations commissioned, treating 17,511 million litres a day (as of 31 July 2026)", cg, "About the company"),
         k.c("Solid-waste management technology (OREX)", cg, "About the company"),
       ],
-      customers: k.c("Repeat customers contributed 91.98% of revenue, per the company's stated strengths.", cg, "Key strengths"),
-      revenueModel: null,
+      customers: k.c("Mainly EPC contractors that bid for sewage-treatment and recycling projects awarded by municipalities and government agencies; in solid waste, Goa Waste Management Corporation and oil marketing companies. The top 5 customers were 47.10% of FY2026 revenue.", ab, "Abridged Prospectus: Industries served and typical customers; Top 5 customers"),
+      revenueModel: k.c("Supplies technology, equipment and engineering for wastewater treatment plants (about 68% of FY2026 revenue) and runs solid-waste treatment (about 17%), plus smaller wastewater-recycling work (about 2%) and process-automation sales through a subsidiary (about 13%). Shares calculated from FY2026 segment revenue of ₹542.76 crore, ₹140.16 crore, ₹14.21 crore and ₹106.50 crore.", ab, "Abridged Prospectus: Segment reporting and revenue contribution"),
       growthDrivers: [k.c("Claims over 80% share of the SBR wastewater-treatment market in India.", cg, "Key strengths")],
-      challenges: [],
+      challenges: [
+        k.c("Heavily dependent on government-funded work: 92.35% of FY2026 wastewater-treatment revenue was directly or indirectly attributable to government entities or tenders.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("A large share of revenue comes from its top 10 customers, most without long-term contracts.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("High working-capital needs: working capital was 65.19% of FY2026 revenue, and operating cash flow has been negative in some past periods.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Some corporate records and filings are untraceable or have discrepancies, which could draw regulatory penalties.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -728,6 +832,7 @@ function sfc(): Ipo {
     ],
     listing: null,
     gmp: gmp(k, 32),
+    subscription: subscription(k, "SFC Environmental Technologies", "https://www.chittorgarh.com/ipo/sfc-environmental-technologies-ipo/2070/", { qib: 18.81, nii: 12.81, retail: 2.71, total: 9.47 }, "2026-10-29T17:54:23+05:30", "Day 3 (final), 29 Oct 2026, 5:54 pm IST", true),
     sources: k.sources,
     lastReviewed: COMPILED_AT,
   };
@@ -745,6 +850,7 @@ function bls(): Ipo {
     "https://www.chittorgarh.com/ipo-recommendation/bls-polymers-ipo/2559/",
     "https://www.sebi.gov.in/filings/public-issues/oct-2026/bls-polymers-limited-rhp_105327.html",
   );
+  const ab = abridged(k, "BLS Polymers", "https://www.sebi.gov.in/sebi_data/commondocs/oct-2026/BLS%20Polymers%20Limited_p.pdf");
   const asOf = "NSE close on 12 Oct 2026";
   return {
     id: "live-bls-polymers",
@@ -776,15 +882,20 @@ function bls(): Ipo {
       { label: "General corporate purposes", amount: k.na("INR_CRORE"), explanation: "Amount not stated in the source we used." },
     ],
     ofsSellers: [],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Sat, 28 Nov 2026", "Wed, 27 Jan 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("BLS Polymers manufactures specialised polymer compounds used in wires, cables and underground pipelines.", cg, "About the company"),
       products: [k.c("Polymer compounds for wire and cable insulation and for pipelines, made at a 24,220 sq. metre facility in Goa with 11 machines", cg, "About the company")],
-      customers: k.c("More than 190 customers; exports to Bangladesh, Egypt, Saudi Arabia, UAE, USA and Zambia.", cg, "About the company"),
-      revenueModel: null,
+      customers: k.c("Mainly private wire-and-cable manufacturers and pipeline-coating companies in India, with exports to 13 countries. Most revenue is from repeat customers; the top 10 were 66.81% of FY2026 revenue.", ab, "Abridged Prospectus: Industries served and typical customers"),
+      revenueModel: k.c("Makes and sells custom-formulated polymer compounds used to insulate and sheath wires and cables and to coat oil, gas and water pipelines, mostly through direct sales. Wire-and-cable compounds were 80.93% of FY2026 revenue.", ab, "Abridged Prospectus: Business overview; Risk factor 1"),
       growthDrivers: [k.c("IPO money funds expansion of the manufacturing facility.", cg, "Objects of the issue")],
-      challenges: [],
+      challenges: [
+        k.c("Customer concentration: the top 10 customers contributed 66.81% of FY2026 revenue.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Operating cash flow was negative in each of the last three financial years and in the June 2026 quarter.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Profitability is exposed to swings in the price of polymer resins, its main raw material.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Some corporate records are untraceable or incorrect, and there were past Companies Act non-compliances.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -816,6 +927,7 @@ function bls(): Ipo {
     ],
     listing: null,
     gmp: gmp(k, 38),
+    subscription: subscription(k, "BLS Polymers", "https://www.chittorgarh.com/ipo/bls-polymers-ipo/2559/", { qib: 200.25, nii: 559.2, retail: 128.36, total: 241.22 }, "2026-10-29T17:54:06+05:30", "Day 3 (final), 29 Oct 2026, 5:54 pm IST", true),
     sources: k.sources,
     lastReviewed: COMPILED_AT,
   };
@@ -837,6 +949,7 @@ function foodlink(): Ipo {
     "https://www.bseindia.com/corporates/download/357045/IPO%20Open/RedHerringProspectus_20261123155046.pdf",
     "BSE",
   );
+  const ab = abridged(k, "Foodlink F&B Holdings (India)", "https://www.sebi.gov.in/sebi_data/commondocs/nov-2026/Foodlink%20F%26B%20Holdings%20India%20Limited_RHP_p.pdf");
   return {
     id: "live-foodlink-fb-holdings",
     slug,
@@ -875,7 +988,7 @@ function foodlink(): Ipo {
       { name: "Arpit Khandelwal", type: "Other", amount: k.v(35, "INR_CRORE", cg, "Selling shareholders") },
       { name: "V'Ocean Investments Ltd", type: "Investor", amount: k.v(32.22, "INR_CRORE", cg, "Selling shareholders") },
     ],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [anchorLockIn(k, cg, "Thu, 31 Dec 2026", "Mon, 1 Mar 2027")],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("Foodlink runs premium catering for weddings and corporate events, casual-dining restaurants and cloud kitchens, and banquet venues.", cg, "About the company"),
@@ -884,10 +997,15 @@ function foodlink(): Ipo {
         k.c("Restaurant brands including China Bistro, India Bistro, Glocal and Art of Dum", cg, "About the company"),
         k.c("Banquets and cloud kitchens", cg, "About the company"),
       ],
-      customers: null,
-      revenueModel: null,
+      customers: k.c("Hosts of weddings, sports, social and corporate events, including film actors, cricketers' families, high net worth individuals, large corporates and some government entities; plus diners at its restaurants and cloud kitchens. The prospectus marks top-5 customer concentration as not applicable.", ab, "Abridged Prospectus: Industries served and typical customers; Top 5 customers"),
+      revenueModel: k.c("Three businesses: luxury events catering (52.89% of FY2026 revenue), casual dining restaurants and cloud kitchens in India and the UAE (24.17%), and Jade banquet venues plus integrated F&B services at convention venues (22.51%).", ab, "Abridged Prospectus: Business overview"),
       growthDrivers: [k.c("IPO money funds four new restaurants, two banquets and two central kitchens.", cg, "Objects of the issue")],
-      challenges: [],
+      challenges: [
+        k.c("Locations for the new centralised kitchen, banquets and restaurants that the IPO money is meant to fund have not been identified, and equipment orders have not been placed.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("It has shut 11 casual dining restaurants and 10 cloud kitchens since 1 April 2023.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("The company and some subsidiaries have made losses in the past, and some subsidiaries generated no revenue.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Events catering, its largest business, is concentrated at specific locations in India; a fall in event demand would hit revenue.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -917,6 +1035,8 @@ function foodlink(): Ipo {
     ],
     listing: null,
     gmp: gmp(k, 3.5, GMP_AS_OF_NOV, "28 Nov 2026, 8:02 pm"),
+    // Bidding closes 30 Nov: this is the day-2 snapshot, not the final figure.
+    subscription: subscription(k, "Foodlink F&B Holdings", "https://www.chittorgarh.com/ipo_subscription/foodlink-fb-ipo/2493/", { qib: 1.0, nii: 0.74, retail: 4.09, total: 1.49 }, "2026-11-27T17:54:00+05:30", "Day 2 of 3, 27 Nov 2026, 5:54 pm IST", false),
     sources: k.sources,
     lastReviewed: NOV_UPDATE_AT,
   };
@@ -935,6 +1055,7 @@ function matangi(): Ipo {
     "https://matangirubber.com/wp-content/uploads/2026/11/Matangi_Red-Herring-Prospectus.pdf",
     "Matangi Rubber (company website)",
   );
+  const ab = abridged(k, "Matangi Rubber", "https://www.sebi.gov.in/sebi_data/commondocs/nov-2026/Matangi%20Rubber%20Limited-prospectus_p.pdf");
   const asOf = "NSE close on 19 Nov 2026";
   return {
     id: "live-matangi-rubber",
@@ -974,7 +1095,7 @@ function matangi(): Ipo {
       { name: "Pratyush Handa", type: "Other", amount: k.v(0.52, "INR_CRORE", cg, "Selling shareholders") },
       { name: "Radhika Gupta", type: "Promoter", amount: k.v(0.04, "INR_CRORE", cg, "Selling shareholders") },
     ],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [{ description: PRE_ANCHOR_NOTE, citation: null, status: "unavailable" }],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("Matangi Rubber manufactures tyres, tyre flaps, tyre tubes and rubber compounds, mainly for two- and three-wheeler tyres, and also does contract manufacturing and job work.", cg, "About the company"),
@@ -982,10 +1103,15 @@ function matangi(): Ipo {
         k.c("Tyres, tubes and flaps for two- and three-wheelers", cg, "About the company"),
         k.c("Rubber compounds, contract manufacturing and job work, from five plants in Dehradun, Bhind and Chennai", cg, "About the company"),
       ],
-      customers: k.c("The company describes an established relationship with JK Tyre.", cg, "About the company"),
-      revenueModel: null,
+      customers: k.c("Large tyre makers, above all JK Tyre & Industries, which alone was 88.67% of revenue in the June 2026 quarter. The top 10 customers were 96.04% of FY2026 revenue.", ab, "Abridged Prospectus: Industries served and typical customers; Risk factor 1"),
+      revenueModel: k.c("Mostly contract manufacturing: it makes tyre flaps carrying the client's brand (73.43% of FY2026 revenue). Job work, converting a client's own raw material into tyres, flaps and tubes for a conversion fee, was 21.22%. Selling its own-brand tubes and tyres was 2.48%.", ab, "Abridged Prospectus: Business overview: revenue bifurcation"),
       growthDrivers: [k.c("IPO money funds new rubber-recycling and solid-tyre plants at Bhind.", cg, "Objects of the issue")],
-      challenges: [],
+      challenges: [
+        k.c("Extreme customer concentration: JK Tyre alone was 88.67% of revenue in the June 2026 quarter.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Exposed to rising and volatile prices of natural and synthetic rubber, with no long-term supplier agreements (top 10 suppliers: 73.69% of FY2026 purchases).", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("A shift from tube-type to tubeless tyres could shrink demand for tyre flaps and tubes, its main products.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Uttarakhand, Rajasthan and Madhya Pradesh produced 87.14% of revenue in the June 2026 quarter.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
@@ -1000,7 +1126,7 @@ function matangi(): Ipo {
     peers: [k.peer("Ceat Ltd", 20.5, pr!, asOf), k.peer("TVS Srichakra Ltd", 49.54, pr!, asOf), k.peer("Tolins Tyres Ltd", 9.51, pr!, asOf)],
     risks: [
       { id: "r1", category: "debt_cashflow", title: "Borrowings close to net worth", summary: "Borrowings were ₹108.91 crore at FY2026 against net worth of ₹127.75 crore, and have risen every year since FY2024 (₹61.86 crore).", whyItMatters: "₹45 crore of the IPO goes to repaying loans, which helps, but interest still takes a share of profit.", severity: "caution", citation: k.cite(cg, "Financial information (restated)") },
-      { id: "r2", category: "concentration", title: "Possible reliance on one large customer", summary: "The company highlights its relationship with JK Tyre. The source did not say how much revenue comes from it.", whyItMatters: "If a large share of sales goes to one tyre maker, losing or renegotiating that account would hit revenue. Check the RHP's customer-concentration disclosure.", severity: "caution", citation: k.cite(cg, "About the company") },
+      { id: "r2", category: "concentration", title: "One customer is almost all of revenue", summary: "JK Tyre & Industries alone was 88.67% of revenue in the June 2026 quarter; the top 10 customers were 96.04% in FY2026.", whyItMatters: "If JK Tyre cuts orders, renegotiates prices or switches supplier, most of the business is at stake.", severity: "material", citation: k.cite(ab, "Abridged Prospectus: Top 10 internal risk factors") },
       { id: "r3", category: "dependence", title: "Small company with a recent profit jump", summary: "Profit jumped from ₹4.81 crore (FY2024) to ₹20.03 crore (FY2025), then grew about 11% to ₹22.33 crore in FY2026.", whyItMatters: "A single big jump can reflect one-off factors; the steadier FY2026 growth may be the better guide.", severity: "caution", citation: k.cite(cg, "Financial information (restated)") },
     ],
     bullCase: [
@@ -1032,6 +1158,7 @@ function monomark(): Ipo {
     "https://www.chittorgarh.com/ipo-recommendation/monomark-engineering-ipo/2972/",
     "https://www.sebi.gov.in/filings/public-issues/nov-2026/monomark-engineering-india-limited-rhp_105932.html",
   );
+  const ab = abridged(k, "Monomark Engineering (India)", "https://www.sebi.gov.in/sebi_data/commondocs/nov-2026/Monomark%20Engineering%20(India)%20Limited-prospectus_p.pdf");
   const asOf = "NSE close on 30 Oct 2026";
   return {
     id: "live-monomark-engineering",
@@ -1063,7 +1190,7 @@ function monomark(): Ipo {
       { label: "General corporate purposes", amount: k.na("INR_CRORE"), explanation: "Amount not stated in the source we used." },
     ],
     ofsSellers: [],
-    lockIns: [{ description: LOCKIN_NOTE, citation: null, status: "unavailable" }],
+    lockIns: [{ description: PRE_ANCHOR_NOTE, citation: null, status: "unavailable" }],
     documents: [{ type: "RHP", sourceId: rhp }],
     business: {
       whatItDoes: k.c("Monomark provides industrial operations and maintenance, metal fabrication and project execution (EPC and erection) for metals, cement, port and engineering clients.", cg, "About the company"),
@@ -1072,10 +1199,15 @@ function monomark(): Ipo {
         k.c("Metal fabrication at a 4,000 MT plant in Kapasan, Chittorgarh", cg, "About the company"),
         k.c("Industrial project execution (EPC and erection), with a UAE subsidiary", cg, "About the company"),
       ],
-      customers: null,
-      revenueModel: null,
+      customers: k.c("Large metals, cement, port and engineering companies. Hindustan Zinc alone was 35.35% of FY2026 revenue, and the top 5 customers 79.30%.", ab, "Abridged Prospectus: Top 10 internal risk factors 1"),
+      revenueModel: k.c("Earns from contracts with industrial plants. Operations and maintenance (O&M) services were 80.14% of FY2026 revenue; the rest came from metal fabrication and project execution (EPC and erection) contracts. Metal and cement clients were 92.69% of FY2026 revenue.", ab, "Abridged Prospectus: Top 10 internal risk factors 2 and 3"),
       growthDrivers: [k.c("Unexecuted order book of ₹1,761.92 crore across 28 ongoing projects as of 30 Sep 2026, about three times FY2026 total income.", cg, "About the company")],
-      challenges: [],
+      challenges: [
+        k.c("Customer concentration: Hindustan Zinc was 35.35% of FY2026 revenue and the top 5 customers 79.30% (91.37% in the June 2026 quarter).", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Working capital is mainly funded by borrowings, which covered 58.09% of the FY2026 working-capital gap.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Labour-intensive: employee costs were 55.85% of total FY2026 expenses, so wage increases or workforce shortages squeeze margins.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+        k.c("Past delays in paying statutory dues and in filings with the Registrar of Companies could attract penalties.", ab, "Abridged Prospectus: Top 10 internal risk factors"),
+      ],
     },
     financials: {
       basis: "consolidated",
