@@ -49,6 +49,10 @@ describe("AI output validation", () => {
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.facts[0]!.citations[0]!.sourceId).toBe("kaveri-kitchenware-offer-doc");
   });
+  it("shows each source citation once even when several cited facts share it", () => {
+    const r = validateAiOutput(base, facts);
+    expect(r.ok && r.interpretations[0]!.citations).toHaveLength(1);
+  });
   it("drops items citing fact ids that don't exist (fabricated citations)", () => {
     const r = validateAiOutput({ ...base, facts: [...base.facts, { text: "Made-up", fact_ids: ["F999"] }] }, facts);
     expect(r.ok && r.facts.map((f) => f.text)).toEqual(["Revenue rose."]);

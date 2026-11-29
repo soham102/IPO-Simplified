@@ -105,7 +105,18 @@ export const aiOutputSchema = z.object({
 });
 export type AiOutput = z.infer<typeof aiOutputSchema>;
 
-const VERDICT = /\b(you should (apply|invest|buy|sell|avoid|subscribe|skip)|(we|i) recommend|recommend(ed)? (applying|buying|avoiding|investing)|good (ipo|investment) to (buy|apply)|guaranteed (return|gain)s?|sure-?shot)\b/i;
+/** Several facts often share one source section; show each source chip once. */
+function dedupeCitations(citations: Citation[]): Citation[] {
+  const seen = new Set<string>();
+  return citations.filter((c) => {
+    const key = `${c.sourceId}\u0000${c.locator ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+const VERDICT =/\b(you should (apply|invest|buy|sell|avoid|subscribe|skip)|(we|i) recommend|recommend(ed)? (applying|buying|avoiding|investing)|good (ipo|investment) to (buy|apply)|guaranteed (return|gain)s?|sure-?shot)\b/i;
 
 /**
  * Map AI output back to citations and enforce the contract. Items citing
@@ -121,7 +132,7 @@ export function validateAiOutput(out: AiOutput, facts: Fact[]): { ok: true; fact
       .filter((i) => i.fact_ids.every((id) => byId.has(id)))
       .map((i) => ({
         text: i.text,
-        citations: i.fact_ids.map((id) => byId.get(id)!.citation).filter((c): c is Citation => c !== null),
+        citations: dedupeCitations(i.fact_ids.map((id) => byId.get(id)!.citation).filter((c): c is Citation => c !== null)),
       }));
   return { ok: true, facts: map(out.facts, true), interpretations: map(out.interpretations, true) };
 }
